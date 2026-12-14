@@ -1,40 +1,87 @@
 name: Formula
 on:
   pull_request:
-    paths:
-      - Formula/git-ez.rb
-      - .github/workflows/formula.yml
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: formula-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  verify:
+    name: Verify stable formula
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      present: ${{ steps.inventory.outputs.present }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: nico97118/git-ez
+          ref: fb1236c920637075c0bd6deeed1403434202d91d
+          path: upstream
+          persist-credentials: false
+          sparse-checkout: scripts/packaging
+      - name: Test release and checksum policy
+        run: python3 scripts/test_formula.py upstream
+      - name: Detect the first formula and reject removal
+        id: inventory
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: |
+          git rev-parse --verify "$BASE^{commit}" >/dev/null
+          if git ls-files --error-unmatch Formula/git-ez.rb >/dev/null 2>&1; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BASE:Formula/git-ez.rb" 2>/dev/null; then
+            echo "::error::The stable formula cannot be removed."
+            exit 1
+          else
+            echo "Waiting for the first stable git-ez release. Only policy tests ran." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Compare the formula with the published release
+        if: steps.inventory.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_formula.py upstream
+
   formula:
     name: Formula (${{ matrix.os }})
+    needs: verify
+    if: needs.verify.outputs.present == 'true'
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-26-intel, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # setup-homebrew checks out the triggering SHA into the real tap path.
+      - uses: Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2
         with:
-          persist-credentials: false
-      - name: Qualify formula
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
+          stable: true
+      - name: Audit the checked-out formula
         run: |
-          if [ "$(uname -s)" = Linux ]; then
-            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          fi
-          test -f Formula/git-ez.rb
-          ruby -c Formula/git-ez.rb
-          brew tap-new --no-git nico97118/qualification
-          cp Formula/git-ez.rb "$(brew --repository nico97118/qualification)/Formula/git-ez.rb"
-          formula=nico97118/qualification/git-ez
-          brew audit "$formula"
-          brew install "$formula"
-          brew test "$formula"
+          test "$(git -C "$(brew --repository nico97118/tap)" rev-parse HEAD)" = "$GITHUB_SHA"
+          brew audit nico97118/tap/git-ez
+      - name: Install and test the official binary
+        run: |
+          brew install nico97118/tap/git-ez
+          brew test nico97118/tap/git-ez
+          git-ez --version
           git ez --version
-          man -w git-ez
-          brew uninstall "$formula"
+          git-ez --help
+          MANPATH="$(brew --prefix)/share/man:" man -w git-ez
+      - name: Check uninstallation
+        run: |
+          binary="$(brew --prefix nico97118/tap/git-ez)/bin/git-ez"
+          test -x "$binary"
+          brew uninstall nico97118/tap/git-ez
+          test ! -e "$binary"
