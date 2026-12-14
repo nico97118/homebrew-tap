@@ -42,6 +42,12 @@ def main():
     if FORMULA.is_symlink() or not FORMULA.is_file():
         raise ValueError("Expected a regular formula file")
     text = FORMULA.read_bytes().decode()
+    if len(sys.argv) > 2:
+        base = subprocess.run(["git", "show", f"{sys.argv[2]}:{FORMULA}"],
+                              capture_output=True, text=True)
+        if base.returncode == 0 and tuple(map(int, version(text).split("."))) < tuple(
+                map(int, version(base.stdout).split("."))):
+            raise ValueError("Refusing to downgrade the stable formula")
     tag = "v" + version(text)
     release = json.loads(subprocess.check_output([
         "gh", "release", "view", tag, "--repo", REPO,

@@ -29,7 +29,9 @@ jobs:
           persist-credentials: false
           sparse-checkout: scripts/packaging
       - name: Test release and checksum policy
-        run: python3 scripts/test_formula.py upstream
+        run: |
+          python3 scripts/test_formula.py upstream
+          bash -n scripts/prepare-formula.sh
       - name: Detect the first formula and reject removal
         id: inventory
         env:
@@ -48,7 +50,8 @@ jobs:
         if: steps.inventory.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/verify_formula.py upstream
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: python3 scripts/verify_formula.py upstream "$BASE"
 
   formula:
     name: Formula (${{ matrix.os }})
