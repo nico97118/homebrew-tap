@@ -11,8 +11,7 @@ trap 'rm -rf "$work"' EXIT
 gh release view "$tag" --repo "$repo" --json isDraft,isPrerelease,publishedAt \
   --jq 'if .isDraft or .isPrerelease or (.publishedAt == null) then error("Expected a published stable release") else .publishedAt end'
 gh release download "$tag" --repo "$repo" --dir "$work/dist"
-python3 "${GIT_EZ_SOURCE:-../git-ez}/scripts/homebrew-formula.py" "$work/dist" --output "$work/Formula/git-ez.rb"
-grep -Fxq "  version \"${tag#v}\"" "$work/Formula/git-ez.rb"
+python3 "${GIT_EZ_SOURCE:-../git-ez}/scripts/homebrew-formula.py" "$work/dist" --tag "$tag" --output "$work/Formula/git-ez.rb"
 mkdir -p Formula
 cp "$work/Formula/git-ez.rb" Formula/git-ez.rb
 echo 'Review Formula/git-ez.rb and open a pull request.'
