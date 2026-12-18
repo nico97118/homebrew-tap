@@ -11,15 +11,8 @@ REPO = "nico97118/git-ez"
 FORMULA = Path("Formula/git-ez.rb")
 
 
-def version(text):
-    match = re.search(r'^  version "([0-9]+\.[0-9]+\.[0-9]+)"$', text, re.M)
-    if not match:
-        raise ValueError("Expected a stable git-ez version")
-    return match[1]
-
-
-def verify(text, release, checksums, render):
-    tag = "v" + version(text)
+def verify(text, release, checksums, homebrew):
+    tag = homebrew.formula_tag(text)
     if (release["tagName"] != tag or release["isDraft"] or release["isPrerelease"]
             or not release["publishedAt"]):
         raise ValueError("Expected a published stable release for " + tag)
@@ -29,26 +22,26 @@ def verify(text, release, checksums, render):
         if name in sums or not re.fullmatch("[a-f0-9]{64}", digest):
             raise ValueError("Invalid or duplicate checksum for " + name)
         sums[name] = digest
-    expected = render({"repository": REPO, "tag": tag}, sums)
+    expected = homebrew.render({"repository": REPO, "tag": tag}, sums)
     if text != expected:
         raise ValueError("Formula differs from the upstream stable formula for " + tag)
 
 
 def main():
     # Load only the pinned renderer, never code from the proposed formula.
-    sys.path.insert(0, str(Path(sys.argv[1]).resolve() / "scripts" / "packaging"))
-    from homebrew import render
+    sys.path.insert(0, str(Path(sys.argv[1]).resolve() / "scripts"))
+    from packaging import homebrew
 
     if FORMULA.is_symlink() or not FORMULA.is_file():
         raise ValueError("Expected a regular formula file")
     text = FORMULA.read_bytes().decode()
+    tag = homebrew.formula_tag(text)
     if len(sys.argv) > 2:
         base = subprocess.run(["git", "show", f"{sys.argv[2]}:{FORMULA}"],
                               capture_output=True, text=True)
-        if base.returncode == 0 and tuple(map(int, version(text).split("."))) < tuple(
-                map(int, version(base.stdout).split("."))):
+        if base.returncode == 0 and tuple(map(int, tag[1:].split("."))) < tuple(
+                map(int, homebrew.formula_tag(base.stdout)[1:].split("."))):
             raise ValueError("Refusing to downgrade the stable formula")
-    tag = "v" + version(text)
     release = json.loads(subprocess.check_output([
         "gh", "release", "view", tag, "--repo", REPO,
         "--json", "tagName,isDraft,isPrerelease,publishedAt",
@@ -56,7 +49,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(["gh", "release", "download", tag, "--repo", REPO,
                         "--pattern", "SHA256SUMS", "--dir", directory], check=True)
-        verify(text, release, (Path(directory) / "SHA256SUMS").read_text(), render)
+        verify(text, release, (Path(directory) / "SHA256SUMS").read_text(), homebrew)
     print("Verified stable formula against", tag)
 
 

@@ -2,7 +2,6 @@
 class GitEz < Formula
   desc "AI-assisted native Git integration"
   homepage "https://github.com/nico97118/git-ez"
-  version "0.3.0"
   license "GPL-3.0-only"
   depends_on "git"
   on_macos do
