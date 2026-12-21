@@ -8,22 +8,22 @@ class GitEz < Formula
   on_macos do
     depends_on macos: :ventura
     on_intel do
-      url "https://github.com/nico97118/git-ez/releases/download/v0.3.2/git-ez_v0.3.2_darwin_amd64.tar.gz"
-      sha256 "55e2180710c854d272ee1eb3fb11693a292ef1e432f7c788c31866127a0bc783"
+      url "https://github.com/nico97118/git-ez/releases/download/v0.5.0/git-ez_v0.5.0_darwin_amd64.tar.gz"
+      sha256 "735b11880baad42c7256db01e6c9e3de014cead2002f336f90fea9fd2383f7af"
     end
     on_arm do
-      url "https://github.com/nico97118/git-ez/releases/download/v0.3.2/git-ez_v0.3.2_darwin_arm64.tar.gz"
-      sha256 "a4fe71835f819f65e12c0a316e78adf7d77634a5aab932a66ef8821030070dea"
+      url "https://github.com/nico97118/git-ez/releases/download/v0.5.0/git-ez_v0.5.0_darwin_arm64.tar.gz"
+      sha256 "f1c754f0921b6ddb2c1726be7e82664978b1ebd77b58f8e9bbfa990b059941ff"
     end
   end
   on_linux do
     on_intel do
-      url "https://github.com/nico97118/git-ez/releases/download/v0.3.2/git-ez_v0.3.2_linux_amd64.tar.gz"
-      sha256 "31988a921a14631f06583a44a3e3a5337c569ec93b52c19fbc235f0157d89d4d"
+      url "https://github.com/nico97118/git-ez/releases/download/v0.5.0/git-ez_v0.5.0_linux_amd64.tar.gz"
+      sha256 "b7ba9b4ab81eb2b624cb6cd41d69d98ed472151988dee2ddf4cf5d036f024f20"
     end
     on_arm do
-      url "https://github.com/nico97118/git-ez/releases/download/v0.3.2/git-ez_v0.3.2_linux_arm64.tar.gz"
-      sha256 "00f9d37995e3f0b7e0619fc3d1288fe4210f220bc954c428d8556aacc16ebc71"
+      url "https://github.com/nico97118/git-ez/releases/download/v0.5.0/git-ez_v0.5.0_linux_arm64.tar.gz"
+      sha256 "f5824995a0be6f3fe3f4c76391725bdf1265c2235d94097b928e7e7582e01515"
     end
   end
 
@@ -35,7 +35,7 @@ class GitEz < Formula
   end
 
   test do
-    assert_equal "git-ez v0.3.2", shell_output("#{bin}/git-ez --version").strip
+    assert_equal "git-ez v0.5.0", shell_output("#{bin}/git-ez --version").strip
     assert_match "usage: git ez", shell_output("#{bin}/git-ez --help")
     assert_path_exists man1/"git-ez.1"
   end
